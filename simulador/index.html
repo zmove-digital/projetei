@@ -6,18 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="/img/favicon.png">
 <title>Simulador de Financiamento Imobiliário | projetei.com</title>
-<meta name="description" content="Simule seu financiamento imobiliário, compare os métodos PRICE e SAC, veja parcelas, juros, saldo devedor e quanto você pode economizar.">
+<meta name="description" content="Simule seu financiamento imobiliário, compare PRICE e SAC, veja parcelas, juros, saldo devedor e o enquadramento no Minha Casa, Minha Vida pela renda.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://www.projetei.com/simulador/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="projetei.com">
 <meta property="og:title" content="Simulador de Financiamento Imobiliário | projetei.com">
-<meta property="og:description" content="Compare PRICE e SAC, simule parcelas, juros e o valor máximo de imóvel para a sua renda.">
+<meta property="og:description" content="Compare PRICE e SAC, simule parcelas, juros e o valor máximo de imóvel para a sua renda, com enquadramento no Minha Casa, Minha Vida.">
 <meta property="og:url" content="https://www.projetei.com/simulador/">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"Simulador de Financiamento Imobiliário","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://www.projetei.com/simulador/","description":"Simule financiamento imobiliário e compare os métodos PRICE e SAC, com parcelas, juros, saldo devedor e limite por renda.","inLanguage":"pt-BR","publisher":{"@type":"Organization","name":"projetei.com","url":"https://www.projetei.com/"}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Simulador de Financiamento Imobiliário","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://www.projetei.com/simulador/","description":"Simule financiamento imobiliário e compare os métodos PRICE e SAC, com parcelas, juros, saldo devedor, limite por renda e enquadramento no Minha Casa, Minha Vida.","inLanguage":"pt-BR","publisher":{"@type":"Organization","name":"projetei.com","url":"https://www.projetei.com/"}}
 </script>
 <style>
   :root{
@@ -132,6 +132,37 @@
   .src-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .src-status{font-size:.76rem;color:var(--muted)}
   .series-desc{font-size:.74rem;color:var(--muted);margin-top:4px}
+  /* Minha Casa, Minha Vida */
+  .mcmv-box{margin-top:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);padding:10px 12px}
+  .mcmv-box.active{border-color:var(--primary);box-shadow:0 0 0 3px rgba(11,94,215,.08)}
+  body.dark .mcmv-box.active{box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+  .mcmv-toggle{display:flex;align-items:center;gap:8px;font-size:.83rem;font-weight:600;color:var(--fg);margin:0;cursor:pointer}
+  .mcmv-toggle input{width:auto}
+  .mcmv-body{margin-top:10px}
+  .mcmv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.mcmv-grid{grid-template-columns:1fr}}
+  .mcmv-body label{color:#374151}
+  body.dark .mcmv-body label{color:var(--fg)}
+  .mcmv-card{margin-top:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);padding:8px 12px}
+  .mcmv-linha{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8rem;padding:5px 0;border-bottom:1px dashed var(--border)}
+  .mcmv-linha:last-child{border-bottom:none}
+  .mcmv-linha > span{color:var(--muted)}
+  .mcmv-linha > strong{color:var(--fg);text-align:right}
+  .mcmv-tag{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--primary);color:#fff;font-size:.72rem;font-weight:700;letter-spacing:.3px}
+  body.dark .mcmv-tag{background:#1d4ed8}
+  .mcmv-aviso{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:.78rem;line-height:1.45}
+  .mcmv-aviso.warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}
+  .mcmv-aviso.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+  body.dark .mcmv-aviso.warn{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#fcd34d}
+  body.dark .mcmv-aviso.info{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.4);color:#bfdbfe}
+  .mcmv-fonte{font-size:.72rem;color:var(--muted);margin-top:10px;line-height:1.55}
+  .mcmv-fonte a{color:var(--primary)}
+  details.mcmv-tabela{margin-top:10px}
+  details.mcmv-tabela summary{cursor:pointer;color:var(--primary);font-weight:600;font-size:.78rem}
+  .mcmv-scroll{overflow-x:auto;margin-top:8px}
+  details.mcmv-tabela table{font-size:.74rem;min-width:540px}
+  details.mcmv-tabela th,details.mcmv-tabela td{white-space:normal;padding:6px 7px}
+  details.mcmv-tabela th{position:static}
   @media (max-width:640px){
     .wrap{padding:12px}
     header{gap:8px}
@@ -231,6 +262,53 @@
         </div>
       </div>
       <div class="series-desc" id="rendaDesc">Limite de comprometimento de renda aplicado à 1ª parcela.</div>
+
+      <div class="mcmv-box" id="mcmvBox">
+        <label class="mcmv-toggle"><input type="checkbox" id="usarMcmv"> Enquadrar no Minha Casa, Minha Vida</label>
+        <div class="mcmv-body hidden" id="mcmvBody">
+          <div class="mcmv-grid">
+            <div>
+              <label for="mcmvRegiao">Região do imóvel</label>
+              <select id="mcmvRegiao">
+                <option value="S">Sul, Sudeste ou Centro-Oeste</option>
+                <option value="N">Norte ou Nordeste</option>
+              </select>
+            </div>
+            <div>
+              <label for="mcmvFgts">Cotista do FGTS (3 anos ou mais)</label>
+              <select id="mcmvFgts">
+                <option value="nao">Não</option>
+                <option value="sim">Sim</option>
+              </select>
+            </div>
+          </div>
+          <div class="mcmv-card" id="mcmvResumo" aria-live="polite"></div>
+          <details class="mcmv-tabela">
+            <summary>Ver a tabela de taxas vigente</summary>
+            <div class="mcmv-scroll">
+              <table>
+                <thead><tr><th>Faixa e renda mensal</th><th>Cotista<br>N/NE</th><th>Cotista<br>S/SE/CO</th><th>Não cotista<br>N/NE</th><th>Não cotista<br>S/SE/CO</th></tr></thead>
+                <tbody>
+                  <tr><td>Faixa 1 · até R$ 2.160</td><td>4,00%</td><td>4,25%</td><td>4,50%</td><td>4,75%</td></tr>
+                  <tr><td>Faixa 1 · R$ 2.160,01 a R$ 2.850</td><td>4,25%</td><td>4,50%</td><td>4,75%</td><td>5,00%</td></tr>
+                  <tr><td>Faixa 1 · R$ 2.850,01 a R$ 3.200</td><td>4,50%</td><td>4,75%</td><td>5,00%</td><td>5,25%</td></tr>
+                  <tr><td>Faixa 2 · R$ 3.200,01 a R$ 3.500</td><td>4,75%</td><td>5,00%</td><td>5,25%</td><td>5,50%</td></tr>
+                  <tr><td>Faixa 2 · R$ 3.500,01 a R$ 4.000</td><td>5,50%</td><td>5,50%</td><td>6,00%</td><td>6,00%</td></tr>
+                  <tr><td>Faixa 2 · R$ 4.000,01 a R$ 5.000</td><td>6,50%</td><td>6,50%</td><td>7,00%</td><td>7,00%</td></tr>
+                  <tr><td>Faixa 3 · R$ 5.000,01 a R$ 9.600</td><td>7,66%</td><td>7,66%</td><td>8,16%</td><td>8,16%</td></tr>
+                  <tr><td>Faixa 4 · R$ 9.600,01 a R$ 13.000</td><td>10,00%</td><td>10,00%</td><td>10,00%</td><td>10,00%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <div class="mcmv-fonte">
+            Taxas nominais ao ano. Fonte: <strong>Portaria MCID nº 333/2026</strong>, aplicada às contratações desde 22/04/2026.
+            Prazo de até 420 meses. Contratos do programa costumam ser corrigidos pela TR — para incluir esse efeito, selecione o indexador TR.
+            Valores indicativos, sujeitos à análise de crédito e ao enquadramento do município —
+            consulte as <a href="https://www.caixa.gov.br/voce/habitacao/minha-casa-minha-vida/Paginas/default.aspx" target="_blank" rel="noopener">condições oficiais na CAIXA</a>.
+          </div>
+        </div>
+      </div>
 
       <label class="toggle"><input type="checkbox" id="showAvancado"> Mostrar opções avançadas (seguros e tarifas)</label>
       <div id="avancado" class="hidden">
@@ -382,6 +460,108 @@ function aplicarMascaraMoeda(input){
 const fmt = v => (isFinite(v)? v : 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const fmtN = (v,d=2) => (isFinite(v)? v : 0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 
+// ── Minha Casa, Minha Vida ───────────────────────────────────────────────
+// Taxas nominais ao ano. Fonte: Portaria MCID nº 333/2026, aplicada às
+// contratações a partir de 22/04/2026. Teto do imóvel varia por município.
+const MCMV = {
+  faixas: [
+    {rotulo:'Faixa 1', ate:2160,  cot:{N:4.00,S:4.25}, nao:{N:4.50,S:4.75}},
+    {rotulo:'Faixa 1', ate:2850,  cot:{N:4.25,S:4.50}, nao:{N:4.75,S:5.00}},
+    {rotulo:'Faixa 1', ate:3200,  cot:{N:4.50,S:4.75}, nao:{N:5.00,S:5.25}},
+    {rotulo:'Faixa 2', ate:3500,  cot:{N:4.75,S:5.00}, nao:{N:5.25,S:5.50}},
+    {rotulo:'Faixa 2', ate:4000,  cot:{N:5.50,S:5.50}, nao:{N:6.00,S:6.00}},
+    {rotulo:'Faixa 2', ate:5000,  cot:{N:6.50,S:6.50}, nao:{N:7.00,S:7.00}},
+    {rotulo:'Faixa 3', ate:9600,  cot:{N:7.66,S:7.66}, nao:{N:8.16,S:8.16}},
+    {rotulo:'Faixa 4', ate:13000, cot:{N:10.00,S:10.00}, nao:{N:10.00,S:10.00}}
+  ],
+  tetos: {
+    'Faixa 1':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)'},
+    'Faixa 2':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)'},
+    'Faixa 3':{min:400000, max:400000, resumo:'até R$ 400 mil', texto:'até R$ 400 mil'},
+    'Faixa 4':{min:600000, max:600000, resumo:'até R$ 600 mil', texto:'até R$ 600 mil'}
+  },
+  subsidio: {
+    'Faixa 1':'Sim — até R$ 55 mil (R$ 65 mil no Norte)',
+    'Faixa 2':'Sim — até R$ 55 mil (R$ 65 mil no Norte)',
+    'Faixa 3':'Não',
+    'Faixa 4':'Não'
+  }
+};
+const MCMV_RENDA_MAX = MCMV.faixas[MCMV.faixas.length-1].ate;
+let mcmvTaxaManual = false;
+
+// Enquadra a renda na tabela e devolve faixa, taxa, teto e subsídio.
+function enquadrarMcmv(renda, regiao, cotista){
+  if(!(renda>0)) return null;
+  const faixa = MCMV.faixas.find(f=>renda<=f.ate);
+  if(!faixa) return null;
+  const tabela = cotista ? faixa.cot : faixa.nao;
+  return {
+    rotulo: faixa.rotulo,
+    ate: faixa.ate,
+    taxa: tabela[regiao] ?? tabela.S,
+    teto: MCMV.tetos[faixa.rotulo],
+    subsidio: MCMV.subsidio[faixa.rotulo]
+  };
+}
+
+function lerMcmv(){
+  return {
+    ativo: $('usarMcmv').checked,
+    renda: parseMoeda($('renda').value),
+    regiao: $('mcmvRegiao').value,
+    cotista: $('mcmvFgts').value==='sim',
+    valorImovel: parseMoeda($('valorImovel').value)
+  };
+}
+
+function renderMcmv(){
+  const box = $('mcmvBox');
+  const body = $('mcmvBody');
+  const resumo = $('mcmvResumo');
+  if(!box || !body || !resumo) return;
+  const s = lerMcmv();
+  box.classList.toggle('active', s.ativo);
+  body.classList.toggle('hidden', !s.ativo);
+  if(!s.ativo){ resumo.innerHTML=''; return; }
+
+  const info = enquadrarMcmv(s.renda, s.regiao, s.cotista);
+  let html = '';
+
+  if(s.renda<=0){
+    html += '<div class="mcmv-linha"><span>Enquadramento</span><strong>Informe a renda bruta</strong></div>';
+  } else if(!info){
+    html += '<div class="mcmv-linha"><span>Enquadramento</span><strong>Fora do MCMV (renda acima de '+fmt(MCMV_RENDA_MAX)+')</strong></div>';
+    html += '<div class="mcmv-aviso info">A taxa do programa não se aplica. Use a taxa de mercado (SBPE) ou o Pró-Cotista, se você for cotista do FGTS.</div>';
+  } else {
+    html += '<div class="mcmv-linha"><span>Enquadramento</span><strong><span class="mcmv-tag">'+info.rotulo+'</span></strong></div>';
+    html += '<div class="mcmv-linha"><span>Taxa nominal</span><strong>'+fmtN(info.taxa,2)+'% a.a.</strong></div>';
+    html += '<div class="mcmv-linha"><span>Condição</span><strong>'+(s.cotista?'Cotista FGTS':'Não cotista')+' · '+(s.regiao==='N'?'N/NE':'S/SE/CO')+'</strong></div>';
+    html += '<div class="mcmv-linha"><span>Teto do imóvel</span><strong>'+info.teto.texto+'</strong></div>';
+    html += '<div class="mcmv-linha"><span>Subsídio</span><strong>'+info.subsidio+'</strong></div>';
+    if(mcmvTaxaManual){
+      html += '<div class="mcmv-linha"><span>Taxa aplicada</span><strong>'+fmtN(parseFloat(String($('taxa').value).replace(',','.'))||0,2)+'% a.a. (editada)</strong></div>';
+      html += '<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" id="btnTaxaMcmv">Voltar à taxa da faixa ('+fmtN(info.taxa,2)+'%)</button></div>';
+    }
+    if(s.valorImovel>0 && s.valorImovel>info.teto.max){
+      html += '<div class="mcmv-aviso warn"><strong>Imóvel acima do teto da '+info.rotulo+'</strong> ('+info.teto.resumo+'). Com esse valor, o financiamento não se enquadra no MCMV nesta faixa — simule pela linha SBPE.</div>';
+    } else if(s.valorImovel>0 && info.teto.min<info.teto.max && s.valorImovel>info.teto.min){
+      html += '<div class="mcmv-aviso info">O teto das Faixas 1 e 2 varia por município. Confirme o limite da sua cidade antes de contratar.</div>';
+    }
+  }
+  resumo.innerHTML = html;
+}
+
+// Preenche a taxa com o valor exato da tabela (quando o usuário não editou).
+function atualizarMcmv(preencherTaxa){
+  const s = lerMcmv();
+  if(s.ativo && preencherTaxa && !mcmvTaxaManual){
+    const info = enquadrarMcmv(s.renda, s.regiao, s.cotista);
+    if(info) $('taxa').value = String(info.taxa);
+  }
+  renderMcmv();
+}
+
 let priceRows=[], sacRows=[], lastResumoText='';
 let autoAjustado=false, valorImovelOriginal=null, entradaOriginal=null, entradaTipoOriginal=null, autoAjusteDesabilitado=false, entradaInicial=null, entradaPrecisaPct=null;
 
@@ -454,6 +634,7 @@ function calcular(){
   const d = getInputs();
   const alertBox = $('alertBox');
   alertBox.innerHTML='';
+  renderMcmv();
   if(d.valorImovel<=0){ alertBox.innerHTML='<div class="alert warn">Informe o valor do imóvel.</div>'; return; }
   if(d.pv<=0){ alertBox.innerHTML='<div class="alert warn">A entrada não pode ser maior ou igual ao valor do imóvel.</div>'; return; }
   const ltv = d.pv/d.valorImovel*100;
@@ -573,6 +754,12 @@ function calcular(){
     extra += `<br><strong>Comprometimento:</strong> limite ${fmt(limiteParcela)} (${fmtN(d.comprometimento*100,0)}% de ${fmt(d.renda)}). `+
       `Parcela PRICE ${fmt(pricePrimeira)} ${excedePrice?'(ACIMA)':'(OK)'}; SAC ${fmt(sacPrimeira)} ${excedeSAC?'(ACIMA)':'(OK)'}.`;
   }
+  const infoMcmv = $('usarMcmv').checked ? enquadrarMcmv(d.renda, $('mcmvRegiao').value, $('mcmvFgts').value==='sim') : null;
+  if(infoMcmv){
+    extra += `<br><strong>MCMV:</strong> ${infoMcmv.rotulo} · taxa ${fmtN(infoMcmv.taxa,2)}% a.a. · teto ${infoMcmv.teto.texto}.`;
+  } else if($('usarMcmv').checked && d.renda>MCMV_RENDA_MAX){
+    extra += `<br><strong>MCMV:</strong> renda acima de ${fmt(MCMV_RENDA_MAX)} — fora do programa.`;
+  }
   $('resumoExtra').innerHTML = `<div class="alert info">${extra}</div>`;
 
   desenharGrafico(d);
@@ -587,6 +774,7 @@ function calcular(){
     `Taxa: ${fmtN(d.taxaAA,2)}% a.a. (${fmtN(d.i*100,4)}% a.m.)`,
     `Indexador: ${d.indexador}`,
     d.renda>0 ? `Renda bruta: ${fmt(d.renda)} | Limite parcela (${fmtN(d.comprometimento*100,0)}%): ${fmt(limiteParcela)}` : '',
+    infoMcmv ? `MCMV: ${infoMcmv.rotulo} | taxa ${fmtN(infoMcmv.taxa,2)}% a.a. | teto ${infoMcmv.teto.texto}` : '',
     `PRICE — 1ª parcela: ${fmt(pricePrimeira)} | última: ${fmt(priceUltima)} | total: ${fmt(pr.total+d.tarifa)}`,
     `SAC — 1ª parcela: ${fmt(sacPrimeira)} | última: ${fmt(sacUltima)} | total: ${fmt(sc.total+d.tarifa)}`,
     `Diferença total (PRICE−SAC): ${fmt(economia)}`,
@@ -596,7 +784,8 @@ function calcular(){
   try{ localStorage.setItem('simcef_last', JSON.stringify({
     valorImovel:d.valorImovel, entradaTipo:d.entradaTipo, entrada:d.entradaRaw,
     prazo:d.n, taxa:d.taxaAA, indexador:d.indexador, tr:d.tr, metodo:d.metodo,
-    renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa
+    renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa,
+    mcmv:{ativo:$('usarMcmv').checked, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual}
   })); }catch(e){}
   sincronizarAltura();
 }
@@ -720,7 +909,14 @@ async function buscarBacen(){
     $('taxa').value = taxaAA.toFixed(2);
     status.textContent = `Fonte: BACEN SGS série ${code} (${data[0].data}) = ${v}%`;
     $('dtTaxa').textContent = data[0].data;
-    $('alertBox').innerHTML = '<div class="alert ok">Taxa atualizada do BACEN com sucesso.</div>';
+    let msg = 'Taxa atualizada do BACEN com sucesso.';
+    if($('usarMcmv').checked){
+      $('usarMcmv').checked = false;
+      mcmvTaxaManual = false;
+      atualizarMcmv(false);
+      msg += ' Enquadramento MCMV desativado, porque a taxa de mercado substituiu a taxa do programa.';
+    }
+    $('alertBox').innerHTML = '<div class="alert ok">'+msg+'</div>';
   }catch(e){
     status.textContent = 'Não foi possível acessar o BACEN (CORS/rede). Use a taxa manual.';
     $('alertBox').innerHTML = '<div class="alert warn">Falha ao buscar BACEN: '+e.message+'. Use a taxa manual.</div>';
@@ -811,12 +1007,23 @@ $('renda').addEventListener('input', ()=>{
       $('entradaSuf').textContent = 'R$';
     }
   }
+  mcmvTaxaManual = false;
+  atualizarMcmv(true);
   calcular();
 });
 $('comprometimento').addEventListener('input', resetAutoAjuste);
 $('prazo').addEventListener('input', resetAutoAjuste);
 $('taxa').addEventListener('input', resetAutoAjuste);
 $('entrada').addEventListener('input', resetAutoAjuste);
+
+// Minha Casa, Minha Vida: recalcula o enquadramento e a taxa ao mudar entradas
+$('usarMcmv').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
+$('mcmvRegiao').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
+$('mcmvFgts').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
+$('taxa').addEventListener('input', ()=>{
+  if($('usarMcmv').checked && !mcmvTaxaManual){ mcmvTaxaManual = true; renderMcmv(); }
+});
+$('valorImovel').addEventListener('input', renderMcmv);
 // Indexador: recalcula automaticamente ao alterar (sem precisar clicar em "Calcular simulação")
 $('indexador').addEventListener('change', ()=>{ resetAutoAjuste(); calcular(); });
 $('btnLimpar').addEventListener('click', ()=>{
@@ -824,6 +1031,8 @@ $('btnLimpar').addEventListener('click', ()=>{
   $('prazo').value=360; $('taxa').value=11.5; $('indexador').value='nenhum';
   $('tr').value=0.10; $('mip').value=0; $('dfi').value=0; $('tarifa').value=formatarMoeda(0);
   $('metodo').value='ambos'; $('renda').value=formatarMoeda(0); $('comprometimento').value=30;
+  $('usarMcmv').checked=false; $('mcmvRegiao').value='S'; $('mcmvFgts').value='nao'; mcmvTaxaManual=false;
+  atualizarMcmv(false);
   $('entradaSuf').textContent='%';
   $('resumo').innerHTML=''; $('resumoExtra').innerHTML='';
   document.querySelector('#tblPrice tbody').innerHTML=''; document.querySelector('#tblPrice tfoot').innerHTML='';
@@ -838,6 +1047,12 @@ $('btnCopiar').addEventListener('click', async ()=>{
 
 // Ajustar valor do imóvel ao limite de renda (delegação)
 document.addEventListener('click', e=>{
+  if(e.target && e.target.id==='btnTaxaMcmv'){
+    mcmvTaxaManual = false;
+    atualizarMcmv(true);
+    calcular();
+    return;
+  }
   if(e.target && e.target.id==='btnRestaurarValor'){
     if(valorImovelOriginal!==null || entradaOriginal!==null){
       if(valorImovelOriginal!==null) $('valorImovel').value = formatarMoeda(valorImovelOriginal);
@@ -902,9 +1117,16 @@ try{
     $('renda').value = formatarMoeda(last.renda ?? 0);
     $('comprometimento').value = last.comprometimento ?? 30;
     $('tarifa').value = formatarMoeda(last.tarifa ?? 0);
+    if(last.mcmv){
+      $('usarMcmv').checked = !!last.mcmv.ativo;
+      $('mcmvRegiao').value = last.mcmv.regiao || 'S';
+      $('mcmvFgts').value = last.mcmv.fgts || 'nao';
+      mcmvTaxaManual = !!last.mcmv.manual;
+    }
     $('entradaSuf').textContent = (last.entradaTipo==='pct')?'%':'R$';
   }
 }catch(e){}
+atualizarMcmv(true);
 
 // Tooltip customizado (clique)
 (function(){
