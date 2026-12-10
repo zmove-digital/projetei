@@ -188,8 +188,54 @@
   body.compact .card{padding:12px}
   body.compact header h1{font-size:1.15rem}
   @media print{
+    @page{margin:12mm}
     .actions,.src-row,.toggle{display:none}
     .card{box-shadow:none;border:1px solid #ccc}
+    /* PDF: sem abas, sem tabelas mês a mês e sem gráfico */
+    .tabs,.tabcontent,#btnTema,#tooltip{display:none !important}
+    /* PDF sempre no tema claro, independente do tema da tela */
+    body,body.dark{
+      --bg:#fff; --card:#fff; --fg:#1f2937; --muted:#4b5563;
+      --primary:#0b5ed7; --primary-2:#0a4fb3; --accent:#15803d;
+      --border:#d1d5db; --danger:#b91c1c; --warn:#b45309;
+      background:#fff !important;color:#1f2937 !important;
+    }
+    body.dark .card,body.dark .kpi .box,body.dark input,body.dark select{background:#fff !important;color:#1f2937 !important}
+    .kpi .box{background:#fff !important}
+    /* Layout compacto para caber em poucas páginas */
+    .wrap{max-width:none;padding:0}
+    header{margin-bottom:8px;gap:8px}
+    header h1{font-size:1.15rem}
+    header .sub{font-size:.78rem}
+    .grid{gap:10px}
+    .card{padding:10px}
+    .card h2{font-size:.95rem;margin-bottom:8px}
+    label{font-size:.74rem;margin:6px 0 2px}
+    input,select{padding:5px 7px;font-size:.8rem;border-radius:6px}
+    .series-desc{display:none}
+    .kpi{gap:6px;margin:8px 0}
+    .kpi .box{padding:8px;break-inside:avoid;page-break-inside:avoid}
+    .kpi .box .lbl{font-size:.62rem}
+    .kpi .box .val{font-size:.95rem}
+    .mcmv-box{margin-top:8px;padding:8px 10px}
+    .mcmv-toggle{font-size:.76rem}
+    .mcmv-body{margin-top:6px}
+    .mcmv-grid{gap:6px}
+    .mcmv-card{padding:6px 9px}
+    .mcmv-linha{font-size:.72rem;padding:3px 0}
+    .mcmv-fonte{font-size:.66rem}
+    .alert{font-size:.76rem;padding:8px 10px;margin:6px 0}
+    .footer{margin-top:8px;padding-top:6px;font-size:.68rem}
+    .brand-logo{padding:4px 8px}
+    .brand-logo img{height:28px}
+    .site-footer{margin-top:6px;padding:2px 0 0;border-top:none}
+    .site-footer img{width:140px}
+    body.dark header h1,body.dark .card h2{color:#0b5ed7 !important}
+    header .sub a{display:none}
+    /* Logotipos com contraste garantido no papel */
+    .brand-logo{background:#0f172a !important;border-color:#0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .site-footer .logo-claro,body.dark .site-footer .logo-claro{display:block !important}
+    .site-footer .logo-escuro,body.dark .site-footer .logo-escuro{display:none !important}
   }
 </style>
 </head>
