@@ -141,6 +141,8 @@
   .mcmv-body{margin-top:10px}
   .mcmv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media (max-width:520px){.mcmv-grid{grid-template-columns:1fr}}
+  .mcmv-filtro{display:block;width:100%;margin-top:6px;padding:5px 7px;font-size:.78rem;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--fg)}
+  .mcmv-filtro::placeholder{color:var(--muted)}
   .mcmv-body label{color:#374151}
   body.dark .mcmv-body label{color:var(--fg)}
   .mcmv-card{margin-top:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);padding:8px 12px}
@@ -192,7 +194,7 @@
     @page{size:A4;margin:12mm}
     /* Encolhe todo o conteúdo para caber em uma única página A4 (definido via JS) */
     body{zoom:var(--print-zoom,1)}
-    .actions,.src-row,.toggle{display:none}
+    .actions,.src-row,.toggle,.mcmv-filtro{display:none}
     .card{box-shadow:none;border:1px solid #ccc}
     /* PDF: sem abas, sem tabelas mês a mês e sem gráfico */
     .tabs,.tabcontent,#btnTema,#tooltip{display:none !important}
@@ -317,7 +319,16 @@
         <label class="mcmv-toggle"><input type="checkbox" id="usarMcmv"> Enquadrar no Minha Casa, Minha Vida</label>
         <div class="mcmv-body hidden" id="mcmvBody">
           <div class="mcmv-grid">
-            <div>
+            <div id="mcmvUfWrap">
+              <label for="mcmvUf">Estado (UF)</label>
+              <select id="mcmvUf"><option value="">Selecione o estado</option></select>
+            </div>
+            <div id="mcmvCidadeWrap">
+              <label for="mcmvCidade">Cidade</label>
+              <select id="mcmvCidade" disabled><option value="">Selecione o estado</option></select>
+              <input type="search" id="mcmvFiltro" class="mcmv-filtro hidden" placeholder="Filtrar cidade" aria-label="Filtrar cidade" autocomplete="off">
+            </div>
+            <div id="mcmvRegiaoWrap" class="hidden">
               <label for="mcmvRegiao">Região do imóvel</label>
               <select id="mcmvRegiao">
                 <option value="S">Sul, Sudeste ou Centro-Oeste</option>
@@ -354,8 +365,9 @@
           <div class="mcmv-fonte">
             Taxas nominais ao ano. Fonte: <strong>Portaria MCID nº 333/2026</strong>, aplicada às contratações desde 22/04/2026.
             Prazo de até 420 meses. Contratos do programa costumam ser corrigidos pela TR — para incluir esse efeito, selecione o indexador TR.
-            Valores indicativos, sujeitos à análise de crédito e ao enquadramento do município —
-            consulte as <a href="https://www.caixa.gov.br/voce/habitacao/minha-casa-minha-vida/Paginas/default.aspx" target="_blank" rel="noopener">condições oficiais na CAIXA</a>.
+            Teto do imóvel: valores de referência da <strong>CAIXA</strong> por porte populacional do município (2026); população do IBGE.
+            O limite exato é definido por município — confirme nas
+            <a href="https://www.caixa.gov.br/voce/habitacao/minha-casa-minha-vida/Paginas/default.aspx" target="_blank" rel="noopener">condições oficiais na CAIXA</a>.
           </div>
         </div>
       </div>
@@ -512,7 +524,7 @@ const fmtN = (v,d=2) => (isFinite(v)? v : 0).toLocaleString('pt-BR',{minimumFrac
 
 // ── Minha Casa, Minha Vida ───────────────────────────────────────────────
 // Taxas nominais ao ano. Fonte: Portaria MCID nº 333/2026, aplicada às
-// contratações a partir de 22/04/2026. Teto do imóvel varia por município.
+// contratações a partir de 22/04/2026.
 const MCMV = {
   faixas: [
     {rotulo:'Faixa 1', ate:2160,  cot:{N:4.00,S:4.25}, nao:{N:4.50,S:4.75}},
@@ -525,8 +537,8 @@ const MCMV = {
     {rotulo:'Faixa 4', ate:13000, cot:{N:10.00,S:10.00}, nao:{N:10.00,S:10.00}}
   ],
   tetos: {
-    'Faixa 1':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)'},
-    'Faixa 2':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)'},
+    'Faixa 1':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)', porPorte:true},
+    'Faixa 2':{min:210000, max:275000, resumo:'R$ 210 mil a R$ 275 mil', texto:'R$ 210 mil a R$ 275 mil (varia por município)', porPorte:true},
     'Faixa 3':{min:400000, max:400000, resumo:'até R$ 400 mil', texto:'até R$ 400 mil'},
     'Faixa 4':{min:600000, max:600000, resumo:'até R$ 600 mil', texto:'até R$ 600 mil'}
   },
@@ -537,20 +549,109 @@ const MCMV = {
     'Faixa 4':'Não'
   }
 };
+
+// Teto do imóvel das Faixas 1 e 2 pelo porte populacional do município.
+// Fonte: CAIXA — valores de referência 2026. O limite oficial é por município.
+const MCMV_TETO_PORTES = [
+  {min:750001, max:Infinity, valorMin:264000, valorMax:275000, rotulo:'mais de 750 mil hab.'},
+  {min:300001, max:750000,  valorMin:250000, valorMax:270000, rotulo:'300 mil a 750 mil hab.'},
+  {min:100001, max:300000,  valorMin:230000, valorMax:245000, rotulo:'100 mil a 300 mil hab.'},
+  {min:0,      max:100000,  valorMin:230000, valorMax:230000, rotulo:'até 100 mil hab.'}
+];
 const MCMV_RENDA_MAX = MCMV.faixas[MCMV.faixas.length-1].ate;
 let mcmvTaxaManual = false;
 
+function milhar(v){ return 'R$ ' + Math.round(v/1000).toLocaleString('pt-BR') + ' mil'; }
+function faixaPorte(habitantes){
+  return MCMV_TETO_PORTES.find(f=>habitantes>=f.min && habitantes<=f.max) || MCMV_TETO_PORTES[MCMV_TETO_PORTES.length-1];
+}
+function tetoDoMunicipio(habitantes){
+  const f = faixaPorte(habitantes);
+  const valores = f.valorMin===f.valorMax ? milhar(f.valorMin) : milhar(f.valorMin)+' a '+milhar(f.valorMax);
+  return {min:f.valorMin, max:f.valorMax, resumo:valores, texto:valores+' ('+f.rotulo+')', porte:f.rotulo};
+}
+function fmtHabitantes(v){
+  if(!(v>0)) return '—';
+  if(v>=1000000) return (v/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi';
+  if(v>=1000) return Math.round(v/1000).toLocaleString('pt-BR')+' mil';
+  return v.toLocaleString('pt-BR');
+}
+
+// Lista de municípios (IBGE) carregada sob demanda, só quando o MCMV é usado.
+const MUNICIPIOS_URL = 'data/municipios.json';
+let MUNICIPIOS = null, municipiosCarregando = null;
+function carregarMunicipios(){
+  if(MUNICIPIOS) return Promise.resolve(MUNICIPIOS);
+  if(municipiosCarregando) return municipiosCarregando;
+  municipiosCarregando = fetch(MUNICIPIOS_URL, {cache:'force-cache'})
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(dados=>{ MUNICIPIOS = dados; aplicarEstadoMunicipios(true); return dados; })
+    .catch(()=>{ MUNICIPIOS = null; aplicarEstadoMunicipios(false); return null; })
+    .finally(()=>{ municipiosCarregando = null; });
+  return municipiosCarregando;
+}
+function aplicarEstadoMunicipios(ok){
+  // Sem a lista, volta ao select de região para não travar o simulador.
+  document.getElementById('mcmvUfWrap').classList.toggle('hidden', !ok);
+  document.getElementById('mcmvCidadeWrap').classList.toggle('hidden', !ok);
+  document.getElementById('mcmvRegiaoWrap').classList.toggle('hidden', ok);
+}
+function preencherUfs(){
+  if(!MUNICIPIOS) return;
+  const sel = $('mcmvUf');
+  const atual = sel.value;
+  const siglas = Object.keys(MUNICIPIOS.ufs).sort((a,b)=>MUNICIPIOS.ufs[a].nome.localeCompare(MUNICIPIOS.ufs[b].nome,'pt-BR'));
+  sel.innerHTML = '<option value="">Selecione o estado</option>' + siglas.map(uf=>'<option value="'+uf+'">'+MUNICIPIOS.ufs[uf].nome+' ('+uf+')</option>').join('');
+  sel.value = atual;
+}
+function normalizarTexto(txt){
+  return String(txt||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+}
+function preencherCidades(uf, filtro){
+  const sel = $('mcmvCidade');
+  const dados = (uf && MUNICIPIOS) ? MUNICIPIOS.ufs[uf] : null;
+  const atual = sel.value;
+  if(!dados){
+    sel.innerHTML = '<option value="">Selecione o estado</option>';
+    sel.disabled = true;
+    $('mcmvFiltro').classList.add('hidden');
+    return;
+  }
+  const busca = normalizarTexto(filtro);
+  const lista = dados.municipios.filter(m=>!busca || normalizarTexto(m[1]).includes(busca));
+  sel.disabled = false;
+  sel.innerHTML = '<option value="">Selecione a cidade</option>' + lista.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('');
+  if(lista.some(m=>m[0]===atual)) sel.value = atual;
+  // A busca só aparece em UFs com lista longa; no papel ela é ocultada.
+  $('mcmvFiltro').classList.toggle('hidden', dados.municipios.length<=100);
+}
+function municipioSelecionado(){
+  const uf = $('mcmvUf') ? $('mcmvUf').value : '';
+  const id = $('mcmvCidade') ? $('mcmvCidade').value : '';
+  if(!uf || !id || !MUNICIPIOS || !MUNICIPIOS.ufs[uf]) return null;
+  const m = MUNICIPIOS.ufs[uf].municipios.find(x=>x[0]===id);
+  return m ? {id:m[0], nome:m[1], habitantes:m[2], uf} : null;
+}
+function regiaoDaUf(uf){
+  return (uf && MUNICIPIOS && MUNICIPIOS.ufs[uf]) ? MUNICIPIOS.ufs[uf].regiao : null;
+}
+function regiaoAtual(){
+  return regiaoDaUf($('mcmvUf').value) || $('mcmvRegiao').value || 'S';
+}
+
 // Enquadra a renda na tabela e devolve faixa, taxa, teto e subsídio.
-function enquadrarMcmv(renda, regiao, cotista){
+function enquadrarMcmv(renda, regiao, cotista, habitantes){
   if(!(renda>0)) return null;
   const faixa = MCMV.faixas.find(f=>renda<=f.ate);
   if(!faixa) return null;
   const tabela = cotista ? faixa.cot : faixa.nao;
+  const tetoBase = MCMV.tetos[faixa.rotulo];
+  const teto = (tetoBase.porPorte && habitantes>0) ? tetoDoMunicipio(habitantes) : tetoBase;
   return {
     rotulo: faixa.rotulo,
     ate: faixa.ate,
     taxa: tabela[regiao] ?? tabela.S,
-    teto: MCMV.tetos[faixa.rotulo],
+    teto,
     subsidio: MCMV.subsidio[faixa.rotulo]
   };
 }
@@ -559,7 +660,10 @@ function lerMcmv(){
   return {
     ativo: $('usarMcmv').checked,
     renda: parseMoeda($('renda').value),
-    regiao: $('mcmvRegiao').value,
+    uf: $('mcmvUf').value,
+    cidadeId: $('mcmvCidade').value,
+    municipio: municipioSelecionado(),
+    regiao: regiaoAtual(),
     cotista: $('mcmvFgts').value==='sim',
     valorImovel: parseMoeda($('valorImovel').value)
   };
@@ -575,7 +679,7 @@ function renderMcmv(){
   body.classList.toggle('hidden', !s.ativo);
   if(!s.ativo){ resumo.innerHTML=''; return; }
 
-  const info = enquadrarMcmv(s.renda, s.regiao, s.cotista);
+  const info = enquadrarMcmv(s.renda, s.regiao, s.cotista, s.municipio ? s.municipio.habitantes : 0);
   let html = '';
 
   if(s.renda<=0){
@@ -590,6 +694,11 @@ function renderMcmv(){
     html += '<div class="mcmv-linha"><span>Enquadramento</span><strong><span class="mcmv-tag">'+info.rotulo+'</span></strong></div>';
     html += '<div class="mcmv-linha"><span>Taxa nominal</span><strong>'+fmtN(info.taxa,2)+'% a.a.</strong></div>';
     html += '<div class="mcmv-linha"><span>Condição</span><strong>'+(s.cotista?'Cotista FGTS':'Não cotista')+' · '+(s.regiao==='N'?'N/NE':'S/SE/CO')+'</strong></div>';
+    if(s.municipio){
+      html += '<div class="mcmv-linha"><span>Município</span><strong>'+s.municipio.nome+'/'+s.uf+' · '+fmtHabitantes(s.municipio.habitantes)+' hab.</strong></div>';
+    } else if(MUNICIPIOS){
+      html += '<div class="mcmv-linha"><span>Município</span><strong>Selecione estado e cidade</strong></div>';
+    }
     html += '<div class="mcmv-linha"><span>Teto do imóvel</span><strong>'+info.teto.texto+'</strong></div>';
     html += '<div class="mcmv-linha"><span>Subsídio</span><strong>'+info.subsidio+'</strong></div>';
     if(mcmvTaxaManual){
@@ -599,7 +708,11 @@ function renderMcmv(){
     if(s.valorImovel>0 && s.valorImovel>info.teto.max){
       html += '<div class="mcmv-aviso warn"><strong>Imóvel acima do teto da '+info.rotulo+'</strong> ('+info.teto.resumo+'). Com esse valor, o financiamento não se enquadra no MCMV nesta faixa — simule pela linha SBPE.</div>';
     } else if(s.valorImovel>0 && info.teto.min<info.teto.max && s.valorImovel>info.teto.min){
-      html += '<div class="mcmv-aviso info">O teto das Faixas 1 e 2 varia por município. Confirme o limite da sua cidade antes de contratar.</div>';
+      html += s.municipio
+        ? '<div class="mcmv-aviso info">O limite exato do seu município pode variar dentro dessa faixa. Confirme na CAIXA antes de contratar.</div>'
+        : (MUNICIPIOS
+          ? '<div class="mcmv-aviso info">Selecione estado e cidade para estimar o teto do seu município. Enquanto isso, vale a faixa nacional das Faixas 1 e 2.</div>'
+          : '<div class="mcmv-aviso info">O teto das Faixas 1 e 2 varia por município. Confirme o limite da sua cidade antes de contratar.</div>');
     }
   }
   resumo.innerHTML = html;
@@ -611,7 +724,7 @@ let taxaMercado = null, taxaAutoMcmv = null;
 function atualizarMcmv(preencherTaxa){
   const s = lerMcmv();
   if(s.ativo && preencherTaxa && !mcmvTaxaManual){
-    const info = enquadrarMcmv(s.renda, s.regiao, s.cotista);
+    const info = enquadrarMcmv(s.renda, s.regiao, s.cotista, s.municipio ? s.municipio.habitantes : 0);
     if(info){
       const atual = $('taxa').value;
       if(taxaMercado===null && atual!==taxaAutoMcmv) taxaMercado = atual;
@@ -835,9 +948,10 @@ function calcular(manterAjuste){
     extra += `<br><strong>Comprometimento:</strong> limite ${fmt(limiteParcela)} (${fmtN(d.comprometimento*100,0)}% de ${fmt(d.renda)}). `+
       `Parcela PRICE ${fmt(pricePrimeira)} ${excedePrice?'(ACIMA)':'(OK)'}; SAC ${fmt(sacPrimeira)} ${excedeSAC?'(ACIMA)':'(OK)'}.`;
   }
-  const infoMcmv = $('usarMcmv').checked ? enquadrarMcmv(d.renda, $('mcmvRegiao').value, $('mcmvFgts').value==='sim') : null;
+  const munMcmv = municipioSelecionado();
+  const infoMcmv = $('usarMcmv').checked ? enquadrarMcmv(d.renda, regiaoAtual(), $('mcmvFgts').value==='sim', munMcmv ? munMcmv.habitantes : 0) : null;
   if(infoMcmv){
-    extra += `<br><strong>MCMV:</strong> ${infoMcmv.rotulo} · taxa ${fmtN(infoMcmv.taxa,2)}% a.a. · teto ${infoMcmv.teto.texto}.`;
+    extra += `<br><strong>MCMV:</strong> ${infoMcmv.rotulo} · taxa ${fmtN(infoMcmv.taxa,2)}% a.a. · teto ${infoMcmv.teto.texto}${munMcmv ? ` · ${munMcmv.nome}/${munMcmv.uf}` : ''}.`;
   } else if($('usarMcmv').checked && d.renda>MCMV_RENDA_MAX){
     extra += `<br><strong>MCMV:</strong> renda acima de ${fmt(MCMV_RENDA_MAX)} — fora do programa.`;
   }
@@ -855,7 +969,7 @@ function calcular(manterAjuste){
     `Taxa: ${fmtN(d.taxaAA,2)}% a.a. (${fmtN(d.i*100,4)}% a.m.)`,
     `Indexador: ${d.indexador}`,
     d.renda>0 ? `Renda bruta: ${fmt(d.renda)} | Limite parcela (${fmtN(d.comprometimento*100,0)}%): ${fmt(limiteParcela)}` : '',
-    infoMcmv ? `MCMV: ${infoMcmv.rotulo} | taxa ${fmtN(infoMcmv.taxa,2)}% a.a. | teto ${infoMcmv.teto.texto}` : '',
+    infoMcmv ? `MCMV: ${infoMcmv.rotulo} | taxa ${fmtN(infoMcmv.taxa,2)}% a.a. | teto ${infoMcmv.teto.texto}${munMcmv ? ` | município ${munMcmv.nome}/${munMcmv.uf}` : ''}` : '',
     `PRICE — 1ª parcela: ${fmt(pricePrimeira)} | última: ${fmt(priceUltima)} | total: ${fmt(pr.total+d.tarifa)}`,
     `SAC — 1ª parcela: ${fmt(sacPrimeira)} | última: ${fmt(sacUltima)} | total: ${fmt(sc.total+d.tarifa)}`,
     `Diferença total (PRICE−SAC): ${fmt(economia)}`,
@@ -871,7 +985,7 @@ function calcular(manterAjuste){
     valorImovel:d.valorImovel, entradaTipo:savedEntradaTipo, entrada:savedEntrada,
     prazo:d.n, taxa:d.taxaAA, indexador:d.indexador, tr:d.tr, metodo:d.metodo,
     renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa,
-    mcmv:{ativo:$('usarMcmv').checked, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
+    mcmv:{ativo:$('usarMcmv').checked, uf:$('mcmvUf').value, cidade:$('mcmvCidade').value, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
   })); }catch(e){}
   sincronizarAltura();
 }
@@ -1106,7 +1220,29 @@ $('taxa').addEventListener('input', resetAutoAjuste);
 $('entrada').addEventListener('input', ()=>{ entradaAutoStr=null; resetAutoAjuste(); });
 
 // Minha Casa, Minha Vida: recalcula o enquadramento e a taxa ao mudar entradas
-$('usarMcmv').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
+$('usarMcmv').addEventListener('change', async ()=>{
+  mcmvTaxaManual=false;
+  // Responde na hora com a região salva; a lista de cidades entra em seguida.
+  atualizarMcmv(true); calcular();
+  if($('usarMcmv').checked && !MUNICIPIOS){
+    await carregarMunicipios();
+    preencherUfs();
+    if(!$('mcmvUf').value && MUNICIPIOS) preencherCidades('');
+  }
+  atualizarMcmv(true); calcular();
+});
+$('mcmvUf').addEventListener('change', ()=>{
+  $('mcmvFiltro').value='';
+  preencherCidades($('mcmvUf').value);
+  mcmvTaxaManual=false; atualizarMcmv(true); calcular();
+});
+$('mcmvCidade').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
+$('mcmvFiltro').addEventListener('input', ()=>{
+  const antes = $('mcmvCidade').value;
+  preencherCidades($('mcmvUf').value, $('mcmvFiltro').value);
+  if($('mcmvCidade').value!==antes){ atualizarMcmv(true); calcular(); }
+  else { renderMcmv(); }
+});
 $('mcmvRegiao').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
 $('mcmvFgts').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
 $('taxa').addEventListener('input', ()=>{
@@ -1121,6 +1257,7 @@ $('btnLimpar').addEventListener('click', ()=>{
   $('tr').value=0.10; $('mip').value=0; $('dfi').value=0; $('tarifa').value=formatarMoeda(0);
   $('metodo').value='ambos'; $('renda').value=formatarMoeda(0); $('comprometimento').value=30;
   $('usarMcmv').checked=false; $('mcmvRegiao').value='S'; $('mcmvFgts').value='nao'; mcmvTaxaManual=false;
+  $('mcmvUf').value=''; $('mcmvFiltro').value=''; preencherCidades('');
   taxaMercado=null; taxaAutoMcmv=null;
   entradaAutoStr=null; entradaPrecisaPct=null;
   autoAjustado=false; valorImovelOriginal=null; entradaOriginal=null; entradaTipoOriginal=null; autoAjusteDesabilitado=false;
@@ -1232,6 +1369,9 @@ if(new URLSearchParams(location.search).get('compact')==='1'){
   document.body.classList.add('compact');
 }
 
+// Seleção de município salva (restaurada depois de carregar a lista do IBGE).
+let ufSalva = '', cidadeSalva = '';
+
 // restaurar última simulação
 try{
   const last = JSON.parse(localStorage.getItem('simcef_last')||'null');
@@ -1255,6 +1395,8 @@ try{
       $('usarMcmv').checked = !!last.mcmv.ativo;
       $('mcmvRegiao').value = last.mcmv.regiao || 'S';
       $('mcmvFgts').value = last.mcmv.fgts || 'nao';
+      ufSalva = last.mcmv.uf || '';
+      cidadeSalva = last.mcmv.cidade || '';
       mcmvTaxaManual = !!last.mcmv.manual;
       taxaMercado = last.mcmv.mercado ?? null;
       // Sessões antigas não guardavam a taxa de mercado: evita capturar a taxa
@@ -1265,6 +1407,23 @@ try{
   }
 }catch(e){}
 atualizarMcmv(true);
+
+// Com o MCMV ativo, carrega a lista de municípios e recompõe a seleção salva.
+if($('usarMcmv').checked){
+  carregarMunicipios().then(()=>{
+    if(!MUNICIPIOS) return;
+    preencherUfs();
+    if(ufSalva && MUNICIPIOS.ufs[ufSalva]){
+      $('mcmvUf').value = ufSalva;
+      preencherCidades(ufSalva);
+      if(cidadeSalva && MUNICIPIOS.ufs[ufSalva].municipios.some(m=>m[0]===cidadeSalva)){
+        $('mcmvCidade').value = cidadeSalva;
+      }
+    }
+    atualizarMcmv(true);
+    calcular();
+  });
+}
 
 // Tooltip customizado (clique)
 (function(){
