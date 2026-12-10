@@ -626,7 +626,11 @@ function atualizarMcmv(preencherTaxa){
 }
 
 let priceRows=[], sacRows=[], lastResumoText='';
-let autoAjustado=false, valorImovelOriginal=null, entradaOriginal=null, entradaTipoOriginal=null, autoAjusteDesabilitado=false, entradaInicial=null, entradaPrecisaPct=null;
+let autoAjustado=false, valorImovelOriginal=null, entradaOriginal=null, entradaTipoOriginal=null, autoAjusteDesabilitado=false, entradaPrecisaPct=null;
+// Entrada mínima padrão do financiamento (20% do imóvel).
+const ENTRADA_MIN_PCT = 20;
+// Valor exibido no campo quando a entrada foi elevada pelo auto-ajuste de renda.
+let entradaAutoStr = null;
 
 function getInputs(){
   const valorImovel = parseMoeda($('valorImovel').value);
@@ -693,7 +697,16 @@ function amortizarSAC(pv,n,i,mip,dfi,valorImovel){
   return {rows,total,jurosTot};
 }
 
-function calcular(){
+function calcular(manterAjuste){
+  // Novo cálculo (dados alterados): se a entrada exibida veio do auto-ajuste
+  // de renda, volta à base de 20% antes de recalcular. Assim a entrada sobe
+  // de novo apenas se a renda informada exigir.
+  if(!manterAjuste && entradaAutoStr!==null && $('entradaTipo').value==='pct' && $('entrada').value===entradaAutoStr){
+    $('entrada').value = formatarPercentual(ENTRADA_MIN_PCT);
+    $('entradaSuf').textContent = '%';
+    entradaAutoStr = null;
+    autoAjustado=false; valorImovelOriginal=null; entradaOriginal=null; entradaTipoOriginal=null; autoAjusteDesabilitado=false; entradaPrecisaPct=null;
+  }
   const d = getInputs();
   const alertBox = $('alertBox');
   alertBox.innerHTML='';
@@ -744,12 +757,13 @@ function calcular(){
       $('entradaTipo').value = 'pct';
       $('entrada').value = formatarPercentual(pctNec);
       $('entradaSuf').textContent = '%';
-      calcular();
+      entradaAutoStr = $('entrada').value;
+      calcular(true);
       return;
     } else {
       // fallback: diminuir o valor do imóvel
       $('valorImovel').value = formatarMoeda(Math.round(imovelMax));
-      calcular();
+      calcular(true);
       return;
     }
   }
@@ -844,8 +858,13 @@ function calcular(){
   ].join('\n');
 
   // persistir
+  // Guarda a entrada original do usuário (não a elevada pelo auto-ajuste),
+  // para que o próximo carregamento recalcule a partir da base de 20%.
+  const entradaAutoAtiva = entradaAutoStr!==null;
+  const savedEntradaTipo = (entradaAutoAtiva && entradaTipoOriginal!==null) ? entradaTipoOriginal : d.entradaTipo;
+  const savedEntrada = (entradaAutoAtiva && entradaOriginal!==null) ? entradaOriginal : d.entradaRaw;
   try{ localStorage.setItem('simcef_last', JSON.stringify({
-    valorImovel:d.valorImovel, entradaTipo:d.entradaTipo, entrada:d.entradaRaw,
+    valorImovel:d.valorImovel, entradaTipo:savedEntradaTipo, entrada:savedEntrada,
     prazo:d.n, taxa:d.taxaAA, indexador:d.indexador, tr:d.tr, metodo:d.metodo,
     renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa,
     mcmv:{ativo:$('usarMcmv').checked, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
@@ -996,7 +1015,7 @@ $('showAvancado').addEventListener('change', e=>{
   $('avancado').classList.toggle('hidden', !e.target.checked);
 });
 
-$('btnCalcular').addEventListener('click', calcular);
+$('btnCalcular').addEventListener('click', ()=>calcular());
 // Calcular ao pressionar Enter em qualquer campo (mesmo efeito do botão)
 function calcularNoEnter(e){
   if((e.key !== 'Enter' && e.keyCode !== 13) || e.__simcefEnterHandled) return;
@@ -1048,30 +1067,30 @@ $('entradaTipo').addEventListener('change', e=>{
   }
 });
 
-// Resetar auto-ajuste quando o usuário altera manualmente
-function resetAutoAjuste(){ autoAjustado=false; valorImovelOriginal=null; entradaOriginal=null; entradaTipoOriginal=null; autoAjusteDesabilitado=false; entradaPrecisaPct=null; }
+// Resetar auto-ajuste quando o usuário altera manualmente.
+// Se a entrada atual veio do auto-ajuste de renda e o usuário ainda não a editou,
+// volta ao mínimo de 20% para o próximo cálculo.
+function resetAutoAjuste(){
+  if(entradaAutoStr!==null && $('entradaTipo').value==='pct' && $('entrada').value===entradaAutoStr){
+    $('entrada').value = formatarPercentual(ENTRADA_MIN_PCT);
+    $('entradaSuf').textContent = '%';
+    entradaAutoStr = null;
+  }
+  autoAjustado=false; valorImovelOriginal=null; entradaOriginal=null; entradaTipoOriginal=null; autoAjusteDesabilitado=false; entradaPrecisaPct=null;
+}
 $('valorImovel').addEventListener('input', resetAutoAjuste);
 $('renda').addEventListener('input', ()=>{
   // restaurar valor do imóvel ao original se foi auto-ajustado
   if(valorImovelOriginal!==null){
     $('valorImovel').value = formatarMoeda(valorImovelOriginal);
   }
+  // restaurar entrada para o mínimo padrão de 20%; se a renda não comportar,
+  // o auto-ajuste eleva a entrada de novo logo abaixo.
+  $('entradaTipo').value = 'pct';
+  $('entrada').value = formatarPercentual(ENTRADA_MIN_PCT);
+  $('entradaSuf').textContent = '%';
+  entradaAutoStr = null;
   resetAutoAjuste();
-  // restaurar entrada para o mínimo padrão
-  if(entradaInicial!==null){
-    const vi = parseMoeda($('valorImovel').value);
-    const entradaMinVal = vi * entradaInicial / 100;
-    // se a entrada mínima é exatamente o % inicial, usar % para melhor UX
-    if(Math.abs(entradaMinVal - (vi * entradaInicial / 100)) < 0.01){
-      $('entradaTipo').value = 'pct';
-      $('entrada').value = formatarPercentual(entradaInicial);
-      $('entradaSuf').textContent = '%';
-    } else {
-      $('entradaTipo').value = 'val';
-      $('entrada').value = formatarMoeda(entradaMinVal);
-      $('entradaSuf').textContent = 'R$';
-    }
-  }
   mcmvTaxaManual = false;
   atualizarMcmv(true);
   calcular();
@@ -1079,7 +1098,8 @@ $('renda').addEventListener('input', ()=>{
 $('comprometimento').addEventListener('input', resetAutoAjuste);
 $('prazo').addEventListener('input', resetAutoAjuste);
 $('taxa').addEventListener('input', resetAutoAjuste);
-$('entrada').addEventListener('input', resetAutoAjuste);
+// Edição manual da entrada: não pode ser tratada como valor do auto-ajuste.
+$('entrada').addEventListener('input', ()=>{ entradaAutoStr=null; resetAutoAjuste(); });
 
 // Minha Casa, Minha Vida: recalcula o enquadramento e a taxa ao mudar entradas
 $('usarMcmv').addEventListener('change', ()=>{ mcmvTaxaManual=false; atualizarMcmv(true); calcular(); });
@@ -1098,6 +1118,8 @@ $('btnLimpar').addEventListener('click', ()=>{
   $('metodo').value='ambos'; $('renda').value=formatarMoeda(0); $('comprometimento').value=30;
   $('usarMcmv').checked=false; $('mcmvRegiao').value='S'; $('mcmvFgts').value='nao'; mcmvTaxaManual=false;
   taxaMercado=null; taxaAutoMcmv=null;
+  entradaAutoStr=null; entradaPrecisaPct=null;
+  autoAjustado=false; valorImovelOriginal=null; entradaOriginal=null; entradaTipoOriginal=null; autoAjusteDesabilitado=false;
   atualizarMcmv(false);
   $('entradaSuf').textContent='%';
   $('resumo').innerHTML=''; $('resumoExtra').innerHTML='';
@@ -1132,6 +1154,7 @@ document.addEventListener('click', e=>{
       if(entradaTipoOriginal!==null){ $('entradaTipo').value = entradaTipoOriginal; $('entradaSuf').textContent = entradaTipoOriginal==='pct' ? '%' : 'R$'; }
       autoAjustado = false;
       autoAjusteDesabilitado = true;
+      entradaAutoStr = null;
       entradaPrecisaPct = null;
       valorImovelOriginal = null;
       entradaOriginal = null;
@@ -1143,6 +1166,13 @@ document.addEventListener('click', e=>{
     autoAjusteDesabilitado = false;
     valorImovelOriginal = null;
     autoAjustado = false;
+    // volta a entrada à base de 20% antes de calcular o novo limite
+    if(entradaAutoStr!==null && $('entradaTipo').value==='pct' && $('entrada').value===entradaAutoStr){
+      $('entrada').value = formatarPercentual(ENTRADA_MIN_PCT);
+      $('entradaSuf').textContent = '%';
+      entradaAutoStr = null;
+      entradaPrecisaPct = null;
+    }
     const d = getInputs();
     const limiteParcela = d.renda>0 ? d.renda*d.comprometimento : 0;
     let pvMaxPrice = d.i>0 ? limiteParcela * (1 - Math.pow(1+d.i,-d.n)) / d.i : limiteParcela*d.n;
@@ -1253,11 +1283,7 @@ try{
   aplicarTema(t ? t==='dark' : prefereEscuro);
 }catch(e){}
 
-// guardar entrada inicial (mínimo padrão)
-if(entradaInicial===null){
-  try{ entradaInicial = parseFloat(String($('entrada').value).replace(',','.')) || 20; }catch(e){ entradaInicial = 20; }
-}
-
+// guardar entrada inicial (mínimo padrão): base fixa de 20%
 calcular();
 sincronizarAltura();
 </script>
