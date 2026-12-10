@@ -210,7 +210,9 @@
     header{margin-bottom:8px;gap:8px}
     header h1{font-size:1.15rem}
     header .sub{font-size:.78rem}
-    .grid{gap:10px}
+    /* Coluna única no papel; o bloco de resultados começa sempre na 2ª página */
+    .grid{display:block}
+    .card-resultados{break-before:page;page-break-before:always;margin-top:0 !important}
     .card{padding:10px}
     .card h2{font-size:.95rem;margin-bottom:8px}
     label{font-size:.74rem;margin:6px 0 2px}
@@ -412,7 +414,7 @@
       <div id="alertBox"></div>
     </div>
 
-    <div class="card">
+    <div class="card card-resultados" id="cardResultados">
       <h2>Resultados</h2>
       <div id="resumo" class="kpi"></div>
 
@@ -1129,13 +1131,14 @@ $('btnLimpar').addEventListener('click', ()=>{
   document.querySelector('#tblSAC tbody').innerHTML=''; document.querySelector('#tblSAC tfoot').innerHTML='';
   $('alertBox').innerHTML='';
 });
-// Impressão: mede o conteúdo no leiaute de papel (A4, margens de 12mm) e
-// reduz a escala o suficiente para caber em uma única página.
-const PRINT_PAGE = { largura: 703, altura: 1032, escalaMin: 0.5 };
-function medirAlturaImpressao(){
+// Impressão: a 1ª página leva os dados e a 2ª os resultados. Mede cada página
+// no leiaute de papel (A4, margens de 12mm) e encolhe apenas o necessário para
+// que nenhuma delas transborde.
+const PRINT_PAGE = { largura: 703, altura: 1024, escalaMin: 0.5 };
+function medirPaginasImpressao(){
   const estilo = document.getElementById('estiloImpressao');
   const html = document.documentElement, body = document.body;
-  if(!estilo) return body.getBoundingClientRect().height;
+  if(!estilo) return { pagina1: body.getBoundingClientRect().height, pagina2: 0 };
   // mede sempre sem zoom, para não herdar a escala aplicada na impressão anterior
   html.style.setProperty('--print-zoom','1');
   const mediaOriginal = estilo.media;
@@ -1143,16 +1146,21 @@ function medirAlturaImpressao(){
   estilo.media = 'all';
   html.style.width = PRINT_PAGE.largura + 'px';
   body.style.width = PRINT_PAGE.largura + 'px';
-  const altura = body.getBoundingClientRect().height;
+  const corpo = body.getBoundingClientRect();
+  const card = document.getElementById('cardResultados');
+  const corte = card ? card.getBoundingClientRect().top - corpo.top : corpo.height;
+  const pagina1 = Math.max(0, corte);
+  const pagina2 = Math.max(0, corpo.height - corte);
   estilo.media = mediaOriginal || 'print';
   html.style.width = larguraHtml;
   body.style.width = larguraBody;
-  return altura;
+  return { pagina1, pagina2 };
 }
 function ajustarEscalaImpressao(){
-  const altura = medirAlturaImpressao();
-  const escala = altura > PRINT_PAGE.altura
-    ? Math.max(PRINT_PAGE.escalaMin, PRINT_PAGE.altura / altura)
+  const { pagina1, pagina2 } = medirPaginasImpressao();
+  const maior = Math.max(pagina1, pagina2);
+  const escala = maior > PRINT_PAGE.altura
+    ? Math.max(PRINT_PAGE.escalaMin, PRINT_PAGE.altura / maior)
     : 1;
   document.documentElement.style.setProperty('--print-zoom', escala.toFixed(3));
 }
