@@ -985,7 +985,7 @@ function calcular(manterAjuste){
     valorImovel:d.valorImovel, entradaTipo:savedEntradaTipo, entrada:savedEntrada,
     prazo:d.n, taxa:d.taxaAA, indexador:d.indexador, tr:d.tr, metodo:d.metodo,
     renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa,
-    mcmv:{ativo:$('usarMcmv').checked, uf:$('mcmvUf').value, cidade:$('mcmvCidade').value, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
+    mcmv:{ativo:$('usarMcmv').checked, uf:$('mcmvUf').value, cidade:$('mcmvCidade').value, regiao:regiaoAtual(), fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
   })); }catch(e){}
   sincronizarAltura();
 }
