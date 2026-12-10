@@ -533,6 +533,9 @@ function renderMcmv(){
   } else if(!info){
     html += '<div class="mcmv-linha"><span>Enquadramento</span><strong>Fora do MCMV (renda acima de '+fmt(MCMV_RENDA_MAX)+')</strong></div>';
     html += '<div class="mcmv-aviso info">A taxa do programa não se aplica. Use a taxa de mercado (SBPE) ou o Pró-Cotista, se você for cotista do FGTS.</div>';
+    if(taxaMercado!==null && $('taxa').value===taxaMercado){
+      html += '<div class="mcmv-linha"><span>Taxa aplicada</span><strong>'+fmtN(parseFloat($('taxa').value)||0,2)+'% a.a. (mercado)</strong></div>';
+    }
   } else {
     html += '<div class="mcmv-linha"><span>Enquadramento</span><strong><span class="mcmv-tag">'+info.rotulo+'</span></strong></div>';
     html += '<div class="mcmv-linha"><span>Taxa nominal</span><strong>'+fmtN(info.taxa,2)+'% a.a.</strong></div>';
@@ -553,11 +556,25 @@ function renderMcmv(){
 }
 
 // Preenche a taxa com o valor exato da tabela (quando o usuário não editou).
+// Guarda a taxa de mercado para devolvê-la se a renda sair do programa.
+let taxaMercado = null, taxaAutoMcmv = null;
 function atualizarMcmv(preencherTaxa){
   const s = lerMcmv();
   if(s.ativo && preencherTaxa && !mcmvTaxaManual){
     const info = enquadrarMcmv(s.renda, s.regiao, s.cotista);
-    if(info) $('taxa').value = String(info.taxa);
+    if(info){
+      const atual = $('taxa').value;
+      if(taxaMercado===null && atual!==taxaAutoMcmv) taxaMercado = atual;
+      $('taxa').value = String(info.taxa);
+      taxaAutoMcmv = String(info.taxa);
+    } else if(taxaMercado!==null && $('taxa').value===taxaAutoMcmv){
+      $('taxa').value = taxaMercado;
+      taxaAutoMcmv = null;
+    }
+  } else if(s.ativo===false && preencherTaxa && !mcmvTaxaManual && taxaMercado!==null && $('taxa').value===taxaAutoMcmv){
+    // Ao sair do programa, devolve a taxa de mercado que estava em uso.
+    $('taxa').value = taxaMercado;
+    taxaAutoMcmv = null;
   }
   renderMcmv();
 }
@@ -785,7 +802,7 @@ function calcular(){
     valorImovel:d.valorImovel, entradaTipo:d.entradaTipo, entrada:d.entradaRaw,
     prazo:d.n, taxa:d.taxaAA, indexador:d.indexador, tr:d.tr, metodo:d.metodo,
     renda:d.renda, comprometimento:d.comprometimento*100, tarifa:d.tarifa,
-    mcmv:{ativo:$('usarMcmv').checked, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual}
+    mcmv:{ativo:$('usarMcmv').checked, regiao:$('mcmvRegiao').value, fgts:$('mcmvFgts').value, manual:mcmvTaxaManual, mercado:taxaMercado}
   })); }catch(e){}
   sincronizarAltura();
 }
@@ -913,6 +930,8 @@ async function buscarBacen(){
     if($('usarMcmv').checked){
       $('usarMcmv').checked = false;
       mcmvTaxaManual = false;
+      taxaMercado = null;
+      taxaAutoMcmv = null;
       atualizarMcmv(false);
       msg += ' Enquadramento MCMV desativado, porque a taxa de mercado substituiu a taxa do programa.';
     }
@@ -1032,6 +1051,7 @@ $('btnLimpar').addEventListener('click', ()=>{
   $('tr').value=0.10; $('mip').value=0; $('dfi').value=0; $('tarifa').value=formatarMoeda(0);
   $('metodo').value='ambos'; $('renda').value=formatarMoeda(0); $('comprometimento').value=30;
   $('usarMcmv').checked=false; $('mcmvRegiao').value='S'; $('mcmvFgts').value='nao'; mcmvTaxaManual=false;
+  taxaMercado=null; taxaAutoMcmv=null;
   atualizarMcmv(false);
   $('entradaSuf').textContent='%';
   $('resumo').innerHTML=''; $('resumoExtra').innerHTML='';
@@ -1122,6 +1142,7 @@ try{
       $('mcmvRegiao').value = last.mcmv.regiao || 'S';
       $('mcmvFgts').value = last.mcmv.fgts || 'nao';
       mcmvTaxaManual = !!last.mcmv.manual;
+      taxaMercado = last.mcmv.mercado ?? null;
     }
     $('entradaSuf').textContent = (last.entradaTipo==='pct')?'%':'R$';
   }
