@@ -187,8 +187,11 @@
   body.compact .wrap{padding:10px;max-width:100%}
   body.compact .card{padding:12px}
   body.compact header h1{font-size:1.15rem}
-  @media print{
-    @page{margin:12mm}
+</style>
+<style id="estiloImpressao" media="print">
+    @page{size:A4;margin:12mm}
+    /* Encolhe todo o conteúdo para caber em uma única página A4 (definido via JS) */
+    body{zoom:var(--print-zoom,1)}
     .actions,.src-row,.toggle{display:none}
     .card{box-shadow:none;border:1px solid #ccc}
     /* PDF: sem abas, sem tabelas mês a mês e sem gráfico */
@@ -236,7 +239,6 @@
     .brand-logo{background:#0f172a !important;border-color:#0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .site-footer .logo-claro,body.dark .site-footer .logo-claro{display:block !important}
     .site-footer .logo-escuro,body.dark .site-footer .logo-escuro{display:none !important}
-  }
 </style>
 </head>
 <body>
@@ -1127,7 +1129,35 @@ $('btnLimpar').addEventListener('click', ()=>{
   document.querySelector('#tblSAC tbody').innerHTML=''; document.querySelector('#tblSAC tfoot').innerHTML='';
   $('alertBox').innerHTML='';
 });
-$('btnImprimir').addEventListener('click', ()=>window.print());
+// Impressão: mede o conteúdo no leiaute de papel (A4, margens de 12mm) e
+// reduz a escala o suficiente para caber em uma única página.
+const PRINT_PAGE = { largura: 703, altura: 1032, escalaMin: 0.5 };
+function medirAlturaImpressao(){
+  const estilo = document.getElementById('estiloImpressao');
+  const html = document.documentElement, body = document.body;
+  if(!estilo) return body.getBoundingClientRect().height;
+  // mede sempre sem zoom, para não herdar a escala aplicada na impressão anterior
+  html.style.setProperty('--print-zoom','1');
+  const mediaOriginal = estilo.media;
+  const larguraHtml = html.style.width, larguraBody = body.style.width;
+  estilo.media = 'all';
+  html.style.width = PRINT_PAGE.largura + 'px';
+  body.style.width = PRINT_PAGE.largura + 'px';
+  const altura = body.getBoundingClientRect().height;
+  estilo.media = mediaOriginal || 'print';
+  html.style.width = larguraHtml;
+  body.style.width = larguraBody;
+  return altura;
+}
+function ajustarEscalaImpressao(){
+  const altura = medirAlturaImpressao();
+  const escala = altura > PRINT_PAGE.altura
+    ? Math.max(PRINT_PAGE.escalaMin, PRINT_PAGE.altura / altura)
+    : 1;
+  document.documentElement.style.setProperty('--print-zoom', escala.toFixed(3));
+}
+$('btnImprimir').addEventListener('click', ()=>{ ajustarEscalaImpressao(); window.print(); });
+window.addEventListener('beforeprint', ajustarEscalaImpressao);
 $('btnCopiar').addEventListener('click', async ()=>{
   try{ await navigator.clipboard.writeText(lastResumoText); $('alertBox').innerHTML='<div class="alert ok">Resumo copiado para a área de transferência.</div>'; }
   catch(e){ $('alertBox').innerHTML='<div class="alert warn">Não foi possível copiar. Selecione o texto manualmente.</div>'; }
