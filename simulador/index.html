@@ -1143,6 +1143,9 @@ try{
       $('mcmvFgts').value = last.mcmv.fgts || 'nao';
       mcmvTaxaManual = !!last.mcmv.manual;
       taxaMercado = last.mcmv.mercado ?? null;
+      // Sessões antigas não guardavam a taxa de mercado: evita capturar a taxa
+      // do programa como se fosse a taxa de mercado.
+      if(last.mcmv.ativo && !last.mcmv.manual) taxaAutoMcmv = String(last.taxa ?? '');
     }
     $('entradaSuf').textContent = (last.entradaTipo==='pct')?'%':'R$';
   }
