@@ -1,4 +1,41 @@
+# robots.txt — Projetei.com
+
+# Orientações para mecanismos de busca e rastreadores de IA
+
 User-agent: *
 Allow: /
 
+# OpenAI
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+# Google
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# Microsoft Bing
+User-agent: Bingbot
+Allow: /
+
+# Anthropic / Claude
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+# Perplexity
+User-agent: PerplexityBot
+Allow: /
+
+# Sitemap oficial
 Sitemap: https://www.projetei.com/sitemap.xml
