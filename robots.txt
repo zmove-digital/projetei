@@ -1,4 +1,4 @@
-# robots.txt — Projetei.com
+# robots.txt - projetei.com
 
 # Orientações para mecanismos de busca e rastreadores de IA
 
@@ -36,6 +36,9 @@ Allow: /
 # Perplexity
 User-agent: PerplexityBot
 Allow: /
+
+# Arquivo para IAs / LLMs
+# https://www.projetei.com/llms.txt
 
 # Sitemap oficial
 Sitemap: https://www.projetei.com/sitemap.xml
